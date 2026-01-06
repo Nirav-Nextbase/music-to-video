@@ -7,7 +7,7 @@ const S3Service = require('../services/s3Service');
 const GeminiService = require('../services/geminiService');
 const VertexService = require('../services/vertexService');
 const FalService = require('../services/falService');
-const ShotstackService = require('../services/shotstackService');
+const LocalVideoService = require('../services/localVideoService');
 const { parseGeminiAnalysis, splitToScenes } = require('../utils/parsers');
 const config = require('../config');
 
@@ -16,7 +16,7 @@ const config = require('../config');
  */
 async function musicToVideoMiddleware(req, res) {
   const startTime = Date.now();
-  
+
   try {
     // Validate file upload
     if (!req.file) {
@@ -56,12 +56,12 @@ async function musicToVideoMiddleware(req, res) {
     // Step 4: Parse duration and analysis
     console.log(`📊 Step 4: Parsing analysis results...`);
     const parsedAnalysis = parseGeminiAnalysis(geminiResponse);
-    
+
     if (!parsedAnalysis.duration_sec) {
       console.warn(`   ⚠️ Warning: Duration not found in analysis, defaulting to 30 seconds`);
       parsedAnalysis.duration_sec = 30;
     }
-    
+
     console.log(`   Duration: ${parsedAnalysis.duration_sec} seconds`);
     console.log(`   Analysis: ${JSON.stringify(parsedAnalysis.audio_analysis, null, 2).slice(0, 200)}...\n`);
 
@@ -89,7 +89,7 @@ async function musicToVideoMiddleware(req, res) {
     // Step 8: Prepare merge data
     console.log(`📦 Step 8: Preparing video merge...`);
     const validVideos = videoResults.filter(v => v.video_url);
-    
+
     if (validVideos.length === 0) {
       throw new Error('No valid video URLs generated');
     }
@@ -104,10 +104,10 @@ async function musicToVideoMiddleware(req, res) {
     console.log(`   Videos to merge: ${mergeData.count}`);
     console.log(`   Total duration: ${mergeData.total_video_duration}s\n`);
 
-    // Step 9: Merge videos with Shotstack
-    console.log(`🎞️ Step 9: Merging videos with Shotstack...`);
-    const shotstackService = new ShotstackService();
-    const finalVideoUrl = await shotstackService.mergeVideos(mergeData);
+    // Step 9: Merge videos locally
+    console.log(`🎞️ Step 9: Merging videos locally...`);
+    const localVideoService = new LocalVideoService();
+    const finalVideoUrl = await localVideoService.mergeVideos(mergeData);
     console.log(`   ✅ Video merge complete\n`);
 
     // Calculate processing time
@@ -139,7 +139,7 @@ async function musicToVideoMiddleware(req, res) {
   } catch (error) {
     console.error(`\n❌ Pipeline Error: ${error.message}`);
     console.error(error.stack);
-    
+
     return res.status(500).json({
       status: 'error',
       message: error.message,
